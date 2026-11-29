@@ -1,8 +1,9 @@
 # LumaLab release pipeline
 
 Prepared for React/TypeScript/Vite + FastAPI + Neon PostgreSQL, Docker, Railway
-staging/production, and Playwright CLI. No cloud resources have been created and
-no automation has been enabled by these local changes.
+staging/production, and Playwright CLI. See [current setup status](DEPLOYMENT_STATUS.md)
+for provisioned resources and the remaining account-verification and release checks.
+No scheduled automation has been enabled.
 
 ## Execution
 
