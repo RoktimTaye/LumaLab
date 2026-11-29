@@ -16,3 +16,12 @@ frontend/playwright-report/
 **/.playwright-cli/
 **/.playwright/
 .nimble
+**/.vercel/
+.release-state/
+frontend/public/release.json
+**/release_commit.txt
+.guide-render/
+**/screenshots/
+**/*.webm
+**/*.har
+backend/.runtime-requirements.txt

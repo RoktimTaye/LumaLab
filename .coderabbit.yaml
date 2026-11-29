@@ -50,7 +50,7 @@ reviews:
         Assess meaningful output assertions and negative, boundary, concurrent,
         failure and regression coverage. Distinguish mock fixture behavior from
         real DB/production behavior. Never infer a passing test from its name.
-    - path: "Dockerfile"
+    - path: "deploy/Dockerfile.api"
       instructions: |
         Verify non-root operation, private writable scratch, dependency/build
         integrity, absence of secrets/photos in layers and production entrypoint.

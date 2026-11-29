@@ -9,6 +9,9 @@ test('100% detail shows the actual export at natural pixel dimensions and releas
   await expect(page.getByRole('button', { name: /^(Export image|Export)$/, exact: true })).toBeEnabled()
   await page.getByRole('button', { name: 'Auto Enhance', exact: true }).click()
   await page.getByRole('button', { name: 'Apply suggestions' }).click()
+  // The old preview's detail control remains enabled while analysis starts.
+  // Wait for the enhancement dialog to close before waiting on the new render.
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   const detailButton = page.getByRole('button', { name: '100% detail', exact: true })
   await expect(detailButton).toBeEnabled()
   const exportRequest = page.waitForRequest(request => request.url().endsWith('/export'))

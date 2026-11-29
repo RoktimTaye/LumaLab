@@ -44,27 +44,20 @@ def request(app, path, method="GET", headers=(), client="10.0.0.2"):
 
 
 class HardeningTests(unittest.TestCase):
-    def test_deploy_bootstraps_only_with_owner_url_and_stops_on_failure(self):
+    def test_deploy_requires_runtime_role_and_never_bootstraps(self):
         from types import SimpleNamespace
         for direct in (None, "owner-url"):
             with (patch("app.deploy.load_settings", return_value=SimpleNamespace(database_direct_url=direct)),
-                  patch("app.deploy.run_migrations") as migrate,
-                  patch("app.deploy.run_seed") as seed,
                   patch("app.deploy.configure_logging"),
                   patch("app.deploy.uvicorn.run") as server,
                   patch.dict("os.environ", {"PORT": "8123", "FORWARDED_ALLOW_IPS": "10.0.0.2"})):
-                self.assertEqual(deploy(), 0)
-                self.assertEqual(migrate.call_count, int(direct is not None))
-                self.assertEqual(seed.call_count, int(direct is not None))
-                self.assertEqual(server.call_args.kwargs["forwarded_allow_ips"], "10.0.0.2")
-                self.assertEqual(server.call_args.kwargs["port"], 8123)
+                self.assertEqual(deploy(), 1 if direct else 0)
                 if direct:
-                    server.reset_mock()
-                    seed.reset_mock()
-                    migrate.side_effect = RuntimeError("migration failed")
-                    self.assertEqual(deploy(), 1)
-                    seed.assert_not_called()
                     server.assert_not_called()
+                else:
+                    self.assertEqual(server.call_args.kwargs["forwarded_allow_ips"], "10.0.0.2")
+                    self.assertEqual(server.call_args.kwargs["port"], 8123)
+                    self.assertEqual(server.call_args.kwargs["workers"], 1)
 
     def test_spa_navigation_keeps_missing_api_and_assets_as_404(self):
         with tempfile.TemporaryDirectory() as directory:

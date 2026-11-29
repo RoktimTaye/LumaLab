@@ -5,13 +5,16 @@ test('native tone updates reuse buffers, yield to input and finish with the late
   const result = await page.evaluate(async () => {
     const reactPath = '/node_modules/.vite/deps/react.js'
     const domPath = '/node_modules/.vite/deps/react-dom_client.js'
+    const reactDomPath = '/node_modules/.vite/deps/react-dom.js'
     const previewPath = '/src/components/NativeTonePreview.tsx'
     const editorPath = '/src/lib/editor.ts'
     const meanPath = '/src/lib/usePreviewToneMean.ts'
     const react = await import(reactPath)
     const dom = await import(domPath)
+    const reactDom = await import(reactDomPath)
     const { createElement, useLayoutEffect } = react.default ?? react
     const { createRoot } = dom.default ?? dom
+    const { flushSync } = reactDom.default ?? reactDom
     const { NativeTonePreview } = await import(previewPath)
     const { NEUTRAL } = await import(editorPath)
     const { usePreviewToneMean } = await import(meanPath)
@@ -29,7 +32,7 @@ test('native tone updates reuse buffers, yield to input and finish with the late
       const mean = usePreviewToneMean(src, values)
       return createElement('div', { 'data-tone-mean': mean }, createElement(NativeTonePreview, { src, values, style: { width: 1600, height: 1200 }, fallbackFilter: '' }))
     }
-    const render = (exposure: number) => root.render(createElement(Harness, { exposure, started: performance.now() }))
+    const render = (exposure: number) => flushSync(() => root.render(createElement(Harness, { exposure, started: performance.now() })))
     render(0)
     for (let i = 0; ; i++) {
       if (host.querySelector('canvas')?.style.visibility === 'visible') break

@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lumalab-release
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require main
+        env:
+          RELEASE_REF: ${{ github.ref }}
+        run: test "$RELEASE_REF" = refs/heads/main
+      - name: Deployment switch
+        if: vars.DEPLOYMENTS_ENABLED != 'true'
+        run: echo 'deployment disabled' >> "$GITHUB_STEP_SUMMARY"
+  qa:
+    needs: guard
+    uses: ./.github/workflows/verify.yml
+  staging:
+    needs: [guard, qa]
+    if: github.ref == 'refs/heads/main' && vars.DEPLOYMENTS_ENABLED == 'true'
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      target: staging
+      commit: ${{ github.sha }}
+    secrets: inherit
+  production:
+    needs: [qa, staging]
+    if: github.ref == 'refs/heads/main' && vars.DEPLOYMENTS_ENABLED == 'true' && needs.staging.result == 'success'
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      target: production
+      commit: ${{ github.sha }}
+    secrets: inherit
+  result:
+    if: always()
+    needs: [guard, qa, staging, production]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      ENABLED: ${{ vars.DEPLOYMENTS_ENABLED }}
+      QA: ${{ needs.qa.result }}
+      STAGING: ${{ needs.staging.result }}
+      PRODUCTION: ${{ needs.production.result }}
+      GUARD: ${{ needs.guard.result }}
+    steps:
+      - name: Report actual release outcome
+        run: |
+          if [ "$GUARD" != success ] || [ "$QA" != success ]; then
+            echo 'Release blocked by ref or QA gate.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [ "$ENABLED" != true ]; then
+            echo 'deployment disabled; QA only, no deployment performed.' >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$STAGING" = success ] && [ "$PRODUCTION" = success ]; then
+            echo 'Staging and production passed for the candidate commit.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Release failed; skipped deployment is not a pass.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi

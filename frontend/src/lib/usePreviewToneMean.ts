@@ -13,8 +13,12 @@ export function usePreviewToneMean(src:string,values:Adjustments,crop:Crop|null|
     image.onload=()=>{
       if(cancelled)return
       try{
+        // Contrast only needs the image's average luminance. Keep a small,
+        // evenly resampled source so recalculating that mean never competes
+        // with slider input on large photographs.
+        const scale=Math.min(1,256/Math.max(image.naturalWidth,image.naturalHeight))
         const canvas=document.createElement('canvas')
-        canvas.width=image.naturalWidth;canvas.height=image.naturalHeight
+        canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale))
         const context=canvas.getContext('2d',{willReadFrequently:true});if(!context)return
         context.drawImage(image,0,0,canvas.width,canvas.height)
         setSample({src,pixels:context.getImageData(0,0,canvas.width,canvas.height)})

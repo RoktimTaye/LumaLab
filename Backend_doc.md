@@ -188,21 +188,8 @@ Review and commit `frontend/src/lib/api.generated.ts`. Contract export requires 
 
 ## Deployment and release checks
 
-The root `Dockerfile` builds `frontend/dist`, installs locked production backend dependencies and starts `python -m app.deploy` as a non-root user. It serves the SPA and API from one origin, binds `0.0.0.0` to process `PORT` (default 8000), and uses `/tmp/lumalab/images` for private volatile storage. Use `app.main:application` for custom ASGI deployments so the outer middleware is included.
+The API-only image is `deploy/Dockerfile.api`. It starts `python -m app.deploy` as user 10001, binds `0.0.0.0` to Render's `PORT`, and uses one worker with private ephemeral storage. Schema-owner credentials are rejected at runtime. Migrations and seeding run separately in the protected GitHub environment before API deployment.
 
-Keep one worker and one replica: image sessions and processing coordination are process-local. Prefer a separate migration/seed release step followed by deployment with only `DATABASE_URL`. Optional automatic bootstrap requires the direct owner URL for the same branch/database and stops startup on failure.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the complete hosting setup, required secrets and variables, staged release gates, resource checks and fail-and-report recovery procedure. Keep one replica: image sessions are process-local and disappear on sleep, restart or redeploy.
 
-Set `FORWARDED_ALLOW_IPS` in the process/container environment, not backend `.env`, to trusted ingress IPs/CIDRs; the default is `127.0.0.1`. Use `*` only when direct untrusted access is prevented and the ingress replaces untrusted forwarding headers. Validate client-IP rate limiting through the real ingress.
-
-Before public release, record evidence for the release commit:
-
-- Deploy to an isolated staging database/environment with production-like resource limits and real credentials; never deploy `scripts.e2e_server`.
-- Verify HTTPS, health, direct SPA navigation, missing API/asset errors, exact CORS origins, security headers and read-only database access.
-- Exercise upload/edit/enhance/compare/export, invalid and maximum-size images, wrong/cross-session tokens, deletion, expiry and restart recovery.
-- Rerun tests, build and contract checks. Review fresh Python/npm dependency and built-container scans and resolve release-blocking findings; retain independent security-test findings and their disposition.
-- Measure mixed concurrent uploads/previews/exports and sustained cleanup on the hosting target. Record CPU, memory peaks, response times, errors and restarts; choose memory with measured headroom.
-- Record the release owner, exceptions, rollback target/triggers, migration compatibility and monitoring. An application rollback does not automatically undo database changes. Smoke-test production after deployment.
-
-Do not attach durable photo storage for the current session model. Existing sessions may continue through a database-only outage, but preset/readiness requests fail; reload or retry after recovery. Restart/redeploy requires re-upload. Processing has no separate hard wall-clock cancellation; validate hosting timeouts with maximum inputs.
-
-Automated browser and local resource checks do not establish hosted capacity, physical-device coverage, or an SLA. Verify the actual hosted release separately.
+Use `app.main:application` for custom ASGI hosting so the outer middleware is included. Configure `FORWARDED_ALLOW_IPS` only for trusted ingress addresses; validate client-IP rate limiting through the actual provider ingress.
