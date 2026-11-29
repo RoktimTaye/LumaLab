@@ -13,14 +13,6 @@ frontend/dist/
 frontend/*.tsbuildinfo
 frontend/test-results/
 frontend/playwright-report/
-frontend/release-results/
 **/.playwright-cli/
 **/.playwright/
-release-state.json
-.automation-state/
-# Keep local notes and bundles private, but ship the split deployment entrypoints.
-/docs/*
-!/docs/PIPELINE_SETUP.md
-/deploy/*
-!/deploy/Dockerfile.api
 .nimble

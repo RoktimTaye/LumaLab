@@ -188,9 +188,9 @@ Review and commit `frontend/src/lib/api.generated.ts`. Contract export requires 
 
 ## Deployment and release checks
 
-The current deployment target separates the Vite frontend from FastAPI. Render builds the API from `deploy/Dockerfile.api` with repository-root context. The image starts `python -m app.deploy` as a non-root user, binds to the provider's `PORT`, and uses `/tmp/lumalab/images` for temporary private storage. Use `app.main:application` for custom ASGI deployments so the outer middleware is included. See [Pipeline setup](docs/PIPELINE_SETUP.md) for Neon environments and the GitHub Actions release order.
+The root `Dockerfile` builds `frontend/dist`, installs locked production backend dependencies and starts `python -m app.deploy` as a non-root user. It serves the SPA and API from one origin, binds `0.0.0.0` to process `PORT` (default 8000), and uses `/tmp/lumalab/images` for private volatile storage. Use `app.main:application` for custom ASGI deployments so the outer middleware is included.
 
-Keep one worker and one replica: image sessions and processing coordination are process-local. Set the runtime's pooled `DATABASE_URL`; leave `DATABASE_DIRECT_URL` out of the service. Run migrations and seed from a controlled CI job before deployment. Free-host temporary image sessions may disappear on sleep or restart.
+Keep one worker and one replica: image sessions and processing coordination are process-local. Prefer a separate migration/seed release step followed by deployment with only `DATABASE_URL`. Optional automatic bootstrap requires the direct owner URL for the same branch/database and stops startup on failure.
 
 Set `FORWARDED_ALLOW_IPS` in the process/container environment, not backend `.env`, to trusted ingress IPs/CIDRs; the default is `127.0.0.1`. Use `*` only when direct untrusted access is prevented and the ingress replaces untrusted forwarding headers. Validate client-IP rate limiting through the real ingress.
 

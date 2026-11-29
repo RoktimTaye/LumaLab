@@ -107,7 +107,7 @@ Playwright starts Vite on port 4173 and runs Chromium, Firefox and WebKit with o
 
 Coverage includes upload-to-download, retries, stale responses, replacement failures, JPEG consumption, keyboard interaction, axe checks and performance inputs at 12 MP/24 MP. The responsive matrix is 320×568, 360×800, 390×844, 430×932, 768×1024, 820×1180, 1024×768, 1280×800, 1440×900, 1920×1080, 2560×1440 and 844×390.
 
-`.github/workflows/verify.yml` runs backend tests, frontend unit/build/contract checks and all three Playwright engines against the isolated API. Failures upload browser artifacts. Historical local evidence from 17 November 2026 recorded 9 frontend unit tests and 36 browser tests passing; these were not rerun by this documentation update. Automated WebKit coverage does not establish physical Safari/device or assistive-technology coverage. Verify actual devices, browser zoom and the hosted release separately.
+Automated verification covers backend tests, frontend unit/build/contract checks and browser tests against the isolated API. Historical local evidence from 17 November 2026 recorded 9 frontend unit tests and 36 browser tests passing; these were not rerun by this documentation update. Automated WebKit coverage does not establish physical Safari/device or assistive-technology coverage. Verify actual devices, browser zoom and the hosted release separately.
 
 ## Build and hosting
 
@@ -116,7 +116,7 @@ npm run build
 npm run preview
 ```
 
-Build output is `frontend/dist`. The selected host serves this directory from Cloudflare Pages; FastAPI is deployed as a separate API service. Direct `/studio` and other application navigation must receive the SPA entry document. Set `VITE_API_BASE_URL` to the API origin (without `/api`) at build time. See [pipeline setup](docs/PIPELINE_SETUP.md).
+Build output is `frontend/dist`. For the combined production service, the repository-root Dockerfile builds that directory and serves it through FastAPI alongside `/api`. Direct `/studio` and other application navigation receive the SPA entry document; missing API and asset paths retain their errors. See [backend deployment](Backend_doc.md#deployment-and-release-checks).
 
 For separate static hosting, configure an SPA fallback to `index.html` and set this in `frontend/.env.local` before building:
 
