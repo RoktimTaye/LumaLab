@@ -1,4 +1,4 @@
-import { Fragment, useId, type CSSProperties } from 'react'
+import { Fragment, useEffect, useId, useRef, type CSSProperties } from 'react'
 import { NativeTonePreview } from './NativeTonePreview'
 import { usePreviewToneMean } from '../lib/usePreviewToneMean'
 import { toneTable, geometrySize } from '../lib/manual'
@@ -18,10 +18,15 @@ function discreteMask(threshold: number): string {
   return mask
 }
 
-export function PhotoPreview({ src, originalSrc = src, values, curves = identityCurves(), name, compare = false, split = 50, onSplit, eager = false, authoritative = false, crop, originalWidth, originalHeight }: { src: string; originalSrc?: string; values: Adjustments; curves?: RGBCurves; name: string; compare?: boolean; split?: number; onSplit?: (value: number) => void; eager?: boolean; authoritative?: boolean; crop?: Crop | null; originalWidth?: number; originalHeight?: number }) {
+export function PhotoPreview({ src, originalSrc = src, values, curves = identityCurves(), name, compare = false, split = 50, onSplit, eager = false, authoritative = false, interacting = false, crop, originalWidth, originalHeight }: { src: string; originalSrc?: string; values: Adjustments; curves?: RGBCurves; name: string; compare?: boolean; split?: number; onSplit?: (value: number) => void; eager?: boolean; authoritative?: boolean; interacting?: boolean; crop?: Crop | null; originalWidth?: number; originalHeight?: number }) {
   const id = `tone-${useId().replace(/:/g, '')}`
   const sharpness = values.sharpness / 100 * 2
   const structure = (values.structure ?? 0) / 100
+  const prevDetail = useRef({ sharpness, structure })
+  const detailChanged = prevDetail.current.sharpness !== sharpness || prevDetail.current.structure !== structure
+  useEffect(() => {
+    prevDetail.current = { sharpness, structure }
+  }, [sharpness, structure])
   const contrastMean = usePreviewToneMean(originalSrc,values,crop,originalWidth,originalHeight)
   const warmth = values.warmth * .4 / 255
   const tint = (values.tint ?? 0) * 0.4 / 255
@@ -30,12 +35,13 @@ export function PhotoPreview({ src, originalSrc = src, values, curves = identity
   const hasSaturation = values.saturation !== 100
   const hasWarmth = warmth !== 0 && values.saturation !== 0
   const hasTint = tint !== 0
-  const hasDetail = structure !== 0 || sharpness !== 0
+  const skipDetail = interacting && !detailChanged
+  const hasDetail = !skipDetail && (structure !== 0 || sharpness !== 0)
   const hasFilter = hasContrast || hasSaturation || hasWarmth || hasTint || hasCurves || hasDetail
   const tones = toneTable(values)
   const filter = `url(#${id}-tones) brightness(${values.brightness / 100})${hasFilter ? ` url(#${id})` : ''}`
   const table = (channel: keyof RGBCurves) => Array.from({ length: 256 }, (_, x) => (Math.round(curveValue(curves[channel].points, x)) / 255).toFixed(5)).join(' ')
-  const details = [
+  const details = skipDetail ? [] : [
     ...(structure !== 0 ? [{ name: 'structure', amount: structure, threshold: 4, radius: Math.max(crop?.width ?? originalWidth ?? 1, crop?.height ?? originalHeight ?? 1) / 400 }] : []),
     ...(sharpness !== 0 ? [{ name: 'sharp', amount: sharpness, threshold: 3, radius: Math.max(crop?.width ?? originalWidth ?? 1, crop?.height ?? originalHeight ?? 1) / 1600 }] : []),
   ]

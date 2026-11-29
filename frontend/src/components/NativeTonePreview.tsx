@@ -54,16 +54,16 @@ export function NativeTonePreview({src,values,style,fallbackFilter}:{src:string;
       // Safari can take several frames' worth of time to process a large
       // batch before this deadline is checked. Smaller batches keep input
       // commits responsive across engines.
-      const deadline=performance.now()+2
+      const deadline=performance.now()+1.5
       do {
-        const end=Math.min(input.length,offset+8192)
+        const end=Math.min(input.length,offset+4096)
         for(;offset<end;offset+=4){output[offset]=table[input[offset]];output[offset+1]=table[input[offset+1]];output[offset+2]=table[input[offset+2]];output[offset+3]=255}
       } while(offset<input.length && performance.now()<deadline)
       if(offset<input.length){frame=requestAnimationFrame(paint);return}
       // Upload the processed pixels in small bounded strips so WebKit/Chromium
       // main-thread compositing never blocks input commits.
       if(commitY<source.buffer.height){
-        const rows=Math.max(1,Math.floor(32768/source.buffer.width))
+        const rows=Math.max(1,Math.floor(16384/source.buffer.width))
         const height=Math.min(rows,source.buffer.height-commitY)
         source.context.putImageData(source.output,0,0,0,commitY,source.buffer.width,height)
         commitY+=height
