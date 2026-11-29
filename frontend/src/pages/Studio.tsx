@@ -104,6 +104,7 @@ export function Studio() {
   const [renderedCrop, setRenderedCrop] = useState<Crop | null>(null)
 
   const [cropEditing, setCropEditing] = useState(false)
+  const cropTrigger = useRef<HTMLElement | null>(null)
 
   const [histogramVisible, setHistogramVisible] = useState(false)
   const [whiteBalanceOpen,setWhiteBalanceOpen] = useState(false)
@@ -975,7 +976,7 @@ export function Studio() {
 
         </div>
 
-        <div className={styles.workspaceBottom}><div className={styles.imageInfo}>{photo ? <><span title={photo.name}>{photo.name}</span><small>{displayWidth} × {displayHeight} <i>·</i> {photo.format}</small></> : <><span>No photograph selected</span><small>Upload a photograph to begin.</small></>}</div><button disabled={!photo || loading || exportMutation.isPending} onClick={() => setCropEditing(true)}><CropIcon size={15}/><span>Crop</span></button><button ref={detailTrigger} className={styles.detailButton} aria-label="100% detail" title="Inspect full-resolution detail" disabled={!photo || loading || !previewReady || exportMutation.isPending} onClick={() => setDetailOpen(true)}><Maximize2 size={15}/><span>100% detail</span></button><span className={styles.fitLabel}><Maximize2 size={13}/>Fit</span><button className={compare ? styles.compareActive : ''} disabled={!photo} aria-pressed={compare} onClick={() => setCompare(!compare)}><ScanLine size={15}/><span>Compare</span></button></div>
+        <div className={styles.workspaceBottom}><div className={styles.imageInfo}>{photo ? <><span title={photo.name}>{photo.name}</span><small>{displayWidth} × {displayHeight} <i>·</i> {photo.format}</small></> : <><span>No photograph selected</span><small>Upload a photograph to begin.</small></>}</div><button disabled={!photo || loading || exportMutation.isPending} onClick={event => { cropTrigger.current = event.currentTarget; setCropEditing(true) }}><CropIcon size={15}/><span>Crop</span></button><button ref={detailTrigger} className={styles.detailButton} aria-label="100% detail" title="Inspect full-resolution detail" disabled={!photo || loading || !previewReady || exportMutation.isPending} onClick={() => setDetailOpen(true)}><Maximize2 size={15}/><span>100% detail</span></button><span className={styles.fitLabel}><Maximize2 size={13}/>Fit</span><button className={compare ? styles.compareActive : ''} disabled={!photo} aria-pressed={compare} onClick={() => setCompare(!compare)}><ScanLine size={15}/><span>Compare</span></button></div>
 
         {error && <div role="alert" className={styles.error}><Info size={16}/><span>{error}</span><button aria-label="Dismiss error" onClick={() => setError('')}><X size={15}/></button></div>}
 
@@ -989,7 +990,7 @@ export function Studio() {
         <button disabled={!photo} onClick={()=>openMobileTool('light')}><SlidersHorizontal size={23}/><span>Tune image</span></button>
         <button disabled={!photo} onClick={()=>openMobileTool('colour')}><Layers size={23}/><span>Colour</span></button>
         <button disabled={!photo} onClick={()=>openMobileTool('curves')}><ScanLine size={23}/><span>Curves</span></button>
-        <button disabled={!photo || loading} onClick={()=>setCropEditing(true)}><CropIcon size={23}/><span>Crop</span></button>
+        <button disabled={!photo || loading} onClick={event => { cropTrigger.current = event.currentTarget; setCropEditing(true) }}><CropIcon size={23}/><span>Crop</span></button>
         <button disabled={!photo} onClick={()=>openMobileTool('geometry')}><RotateCcw size={23}/><span>Rotate</span></button>
         <button disabled={!photo} onClick={()=>openMobileTool('detail')}><Maximize2 size={23}/><span>Details</span></button>
         <button disabled={!photo} onClick={()=>setWhiteBalanceOpen(true)}><ScanLine size={23}/><span>White balance</span></button>
@@ -1007,7 +1008,7 @@ export function Studio() {
           {[
             ['light','Tune image'],['colour','Colour & white balance'],['detail','Details & vignette'],['curves','RGB curves'],['geometry','Rotate & straighten'],
           ].map(([tool,label])=><button key={tool} disabled={!photo} onClick={()=>openMobileTool(tool)}><SlidersHorizontal size={22}/><span>{label}</span></button>)}
-          <button disabled={!photo || loading} onClick={()=>setCropEditing(true)}><CropIcon size={22}/><span>Crop</span></button>
+          <button disabled={!photo || loading} onClick={event => { cropTrigger.current = event.currentTarget; setCropEditing(true) }}><CropIcon size={22}/><span>Crop</span></button>
           <button disabled={!photo} onClick={()=>setWhiteBalanceOpen(true)}><ScanLine size={22}/><span>White balance picker / auto</span></button>
           <button disabled={!photo || loading || enhancementMutation.isPending} onClick={event=>{lastTrigger.current=event.currentTarget;setModal('enhance')}}><Sparkles size={22}/><span>Auto Enhance</span></button>
           {enhancement && <button onClick={()=>openMobileTool('enhance')}><Sparkles size={22}/><span>Enhance strength & decisions</span></button>}
@@ -1038,7 +1039,7 @@ export function Studio() {
     {whiteBalanceOpen && photo && <WhiteBalancePicker src={photo.originalPreviewUrl} onClose={()=>setWhiteBalanceOpen(false)} onApply={(warmth,tint)=>setGeometry({warmth,tint})}/>}
     {detailOpen && photo && <DetailPreview imageId={photo.imageId} token={photo.accessToken} adjustments={values} curves={curves} enhancement={enhancement} crop={crop} returnFocusTo={detailTrigger.current} onClose={() => setDetailOpen(false)}/>}
 
-    {cropEditing && photo && <CropEditor src={photo.originalPreviewUrl} width={photo.width} height={photo.height} crop={crop} onCancel={() => setCropEditing(false)} onApply={next => {
+    {cropEditing && photo && <CropEditor src={photo.originalPreviewUrl} width={photo.width} height={photo.height} crop={crop} returnFocusTo={cropTrigger.current} onCancel={() => setCropEditing(false)} onApply={next => {
 
       if (JSON.stringify(next) === JSON.stringify(crop)) { setCropEditing(false); return }
 

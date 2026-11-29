@@ -5,6 +5,7 @@ from itertools import product
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 from PIL import Image, ImageChops, ImageCms, ImageStat
@@ -17,6 +18,26 @@ from app.services.images import render
 
 
 class EnhancementTests(unittest.TestCase):
+    def test_tone_only_recipe_does_not_allocate_an_unused_hsv_image(self):
+        rgb = self.ramp(0.1, 0.8)
+        recipe = NaturalEnhancement(version="natural-v2", black_point=0.03, tone_contrast=0.1)
+        with patch("cv2.cvtColor", side_effect=AssertionError("Unused full-size HSV image")):
+            output = transform(rgb, recipe)
+        self.assertTrue(np.isfinite(output).all())
+        self.assertGreater(float(np.mean(np.abs(output - rgb))), 0.001)
+
+    def test_nonzero_v2_operators_retain_the_versioned_reference_pixels(self):
+        rgb = np.array([[[.1, .3, .6], [.8, .5, .2], [.4, .42, .44]]], dtype=np.float32)
+        recipe = NaturalEnhancement(version="natural-v2", exposure_ev=.3, shadows=.2,
+            highlights=.15, tone_contrast=.1, black_point=.02, white_lift=.03, clarity=.1,
+            vibrance=.04, red_gain=1.02, green_gain=1., blue_gain=.98,
+            hue_chroma=[.01, -.02, .03, -.04, .05, -.06], local_exposure=[.05] * 64,
+            base_luminance=[.4] * 1024, strength=.7)
+        expected = [[[.1187604219, .3320226967, .6527560949],
+                     [.8373488188, .5254784822, .2269832790],
+                     [.4352404475, .4541897476, .4728167057]]]
+        np.testing.assert_allclose(transform(rgb, recipe), expected, atol=1e-7, rtol=0)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

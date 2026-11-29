@@ -116,7 +116,9 @@ npm run build
 npm run preview
 ```
 
-Build output is `frontend/dist`. For the combined production service, the repository-root Dockerfile builds that directory and serves it through FastAPI alongside `/api`. Direct `/studio` and other application navigation receive the SPA entry document; missing API and asset paths retain their errors. See [backend deployment](Backend_doc.md#deployment-and-release-checks).
+Build output is `frontend/dist`. Vercel serves this static frontend with SPA rewrites, while browsers send API traffic directly to Render. Two separate Vercel projects use their own Production configuration for staging and production. Set the public `VITE_API_BASE_URL` to the matching API HTTPS origin and `VITE_RESOURCE_PROFILE=free` before building. See the single [deployment runbook](docs/DEPLOYMENT.md) for provider setup, release gates and recovery.
+
+Hosted release tests use `playwright.release.config.ts`, independent of the local e2e reset fixtures. Type-check them with `npx --no-install tsc -p tsconfig.release.json`. Do not run the local fixture suite against hosting.
 
 For separate static hosting, configure an SPA fallback to `index.html` and set this in `frontend/.env.local` before building:
 

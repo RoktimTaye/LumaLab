@@ -1,5 +1,5 @@
 // Generated from backend OpenAPI; run npm run contracts:generate. Do not edit.
-// Schema SHA-256: a95d6f621a3ea0c67655abf8ce85efc6ec26e081354aa9c2ea019ebe7f9a92a2
+// Schema SHA-256: d689a0846a6d12030eb6d4f24510d570dbbb4514e55b3c3bde86ce6ba8b4b507
 export interface components {
   schemas: {
     "Adjustments": { "brightness": number; "contrast": number; "saturation": number; "warmth": number; "tint"?: number; "exposure"?: number; "highlights"?: number; "shadows"?: number; "ambience"?: number; "structure"?: number; "rotation"?: 0 | 90 | 180 | 270; "straighten"?: number; "flip_horizontal"?: boolean; "flip_vertical"?: boolean; "sharpness": number; "vignette": number };
@@ -17,6 +17,7 @@ export interface components {
     "Preset": { "preset_id": string; "preset_name": string; "description": string; "brightness": number; "contrast": number; "saturation": number; "warmth": number; "sharpness": number; "vignette": number; "category": string; "popular": boolean; "display_order": number };
     "PreviewRequest": { "revision": number; "adjustments": components["schemas"]["Adjustments"]; "curves"?: components["schemas"]["RGBCurves"] | null; "crop"?: components["schemas"]["Crop"] | null; "enhancement"?: components["schemas"]["NaturalEnhancement"] | null };
     "RGBCurves": { "rgb"?: components["schemas"]["PointCurve"]; "red"?: components["schemas"]["PointCurve"]; "green"?: components["schemas"]["PointCurve"]; "blue"?: components["schemas"]["PointCurve"] };
+    "ReleaseResponse": { "commit": string | null };
     "UnavailableError": { "code"?: "service_unavailable"; "message"?: string };
     "UnavailableResponse": { "error": components["schemas"]["UnavailableError"] };
     "UploadedImage": { "image_id": string; "access_token": string; "filename": string; "format": "JPEG" | "PNG" | "WEBP"; "width": number; "height": number; "expires_at": string };
@@ -147,6 +148,14 @@ export interface paths {
         "422": { headers: {  }; content: { "application/json": components["schemas"]["ErrorResponse"] } };
         "500": { headers: {  }; content: { "application/json": components["schemas"]["ErrorResponse"] } };
         "503": { headers: {  }; content: { "application/json": components["schemas"]["UnavailableResponse"] } };
+      };
+    };
+  };
+  "/api/v1/release": {
+    get: {
+      responses: {
+        "200": { headers: {  }; content: { "application/json": components["schemas"]["ReleaseResponse"] } };
+        "500": { headers: {  }; content: { "application/json": components["schemas"]["ErrorResponse"] } };
       };
     };
   };

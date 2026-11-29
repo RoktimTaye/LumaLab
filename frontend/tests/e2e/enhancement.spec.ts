@@ -83,6 +83,10 @@ test('tea garden receives a visible deficit/excess plan that survives crop and e
   expect(result.recipe.black_point).toBeGreaterThan(0.02)
   expect(result.recipe.hue_chroma[2]).toBeLessThan(-0.08)
   expect(result.recipe.local_exposure).toHaveLength(64)
+  // Analysis and preview are separate requests. WebKit can still display the
+  // original after the recipe/decisions arrive; compare the accepted new image.
+  await expect(edited).not.toHaveAttribute('src', original!)
+  await expect(exportButton).toBeEnabled()
   const enhanced = await edited.getAttribute('src')
   const difference = await page.evaluate(async ({ before, after }) => {
     const pixels = async (url: string) => {
@@ -125,10 +129,14 @@ test('a late enhancement cannot overwrite manual edits and mobile strength stays
   await expect(page.getByRole('button', { name: /^(Export image|Export)$/, exact: true })).toBeEnabled()
   let release!: () => void
   const started = new Promise<void>(resolve => { release = resolve })
+  let deliver!: () => void
+  const manualEditComplete = new Promise<void>(resolve => { deliver = resolve })
   await page.route('**/api/v1/images/*/enhance', async route => {
     const response = await route.fetch()
     release()
-    await new Promise(resolve => setTimeout(resolve, 500))
+    // Hold the response until the edit actually happens. A fixed 500 ms delay
+    // can expire while the browser is still closing/opening mobile panels.
+    await manualEditComplete
     await route.fulfill({ response }).catch(() => {})
   })
   await page.getByRole('button', { name: 'Tools', exact: true }).click()
@@ -139,6 +147,7 @@ test('a late enhancement cannot overwrite manual edits and mobile strength stays
   await page.getByRole('button', { name: 'Done, close tools', exact: true }).click()
   await page.getByRole('button', { name: 'Tune image', exact: true }).click()
   await page.getByLabel('Brightness', { exact: true }).fill('112')
+  deliver()
   await expect(page.getByRole('button', { name: /^(Export image|Export)$/, exact: true })).toBeEnabled()
   await page.waitForTimeout(600)
   await expect(page.getByLabel('Brightness', { exact: true })).toHaveValue('112')

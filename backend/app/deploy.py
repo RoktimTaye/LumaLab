@@ -1,4 +1,4 @@
-"""Container entry point with optional, explicitly configured schema bootstrap."""
+"""Single-worker API entry point; schema changes run only in GitHub Actions."""
 
 import logging
 import os
@@ -6,8 +6,6 @@ import os
 import uvicorn
 
 from app.config import load_settings
-from app.db.migrate import run_migrations
-from app.db.seed import run_seed
 from app.logging import LOG_CONFIG, configure_logging
 
 
@@ -16,8 +14,7 @@ def main() -> int:
     try:
         settings = load_settings()
         if settings.database_direct_url is not None:
-            run_migrations(settings)
-            run_seed(settings)
+            raise RuntimeError("Schema-owner credentials must not be present at runtime")
         uvicorn.run(
             "app.main:application", host="0.0.0.0", port=int(os.environ.get("PORT", "8000")),
             workers=1, proxy_headers=True,

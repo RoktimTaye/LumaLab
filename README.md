@@ -95,7 +95,7 @@ The current product does not provide an account-based photo library or persisten
 
 ## Technology and architecture
 
-LumaLab separates the editing interface from image processing through a typed HTTP API. In development, Vite proxies API requests to FastAPI. The production Docker build serves the frontend and API together from one origin.
+LumaLab separates the editing interface from image processing through a typed HTTP API. In development, Vite proxies API requests to FastAPI. GitHub Actions deploys the static frontend to Vercel and the API-only Docker image to Render, with isolated staging and production Neon branches. See [deployment and recovery](docs/DEPLOYMENT.md).
 
 | Layer | Technologies and responsibility |
 | --- | --- |
@@ -106,7 +106,7 @@ LumaLab separates the editing interface from image processing through a typed HT
 | Database | Neon PostgreSQL for presets and migration history |
 | API contracts | OpenAPI-derived TypeScript types and a shared HTTP client |
 | Verification | pytest, Vitest, Playwright and axe accessibility checks |
-| Packaging | Docker build for the combined frontend and backend service |
+| Packaging | Static Vercel frontend and API-only Render Docker service |
 
 Image sessions and processing coordination are process-local. The current deployment model uses one backend worker and one replica.
 
@@ -143,7 +143,10 @@ LumaLab/
 ├── frontend/                React application, UI assets and browser tests
 ├── Backend_doc.md           Backend developer guide
 ├── Frontend_doc.md          Frontend developer guide
-├── Dockerfile               Combined production build
+├── deploy/Dockerfile.api    API-only production build
+├── render.yaml              Two Free API services
+├── .github/workflows/       Verification and staged release
+├── docs/DEPLOYMENT.md        Hosting setup, release and recovery
 └── README.md                Product overview and entry point
 ```
 

@@ -3,6 +3,7 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
@@ -14,6 +15,17 @@ from app.services.enhancement import analyze, apply, transform
 
 
 class DetailTests(unittest.TestCase):
+    def test_detail_halos_reuse_toned_pixels_instead_of_repeating_the_base_transform(self):
+        from app.services.enhancement import _transform_v2
+
+        rgb = np.repeat(self.texture(177, 256)[..., None], 3, axis=-1)
+        recipe = NaturalEnhancement(version="natural-v3", texture=0.4, detail_reference_edge=256)
+        with Image.fromarray(np.rint(rgb * 255).astype(np.uint8)) as image:
+            with patch("app.services.enhancement._transform_v2", wraps=_transform_v2) as base:
+                apply(image, recipe)
+            processed = sum(call.args[0].shape[0] * call.args[0].shape[1] for call in base.call_args_list)
+            self.assertEqual(processed, image.width * image.height)
+
     @staticmethod
     def texture(height=160, width=256):
         x, y = np.meshgrid(np.arange(width), np.arange(height))

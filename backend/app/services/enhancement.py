@@ -112,26 +112,33 @@ def _transform_v2(rgb: np.ndarray, recipe: NaturalEnhancement,
         return rgb.copy()
     linear = to_linear(rgb)
     gains = np.array([recipe.red_gain, recipe.green_gain, recipe.blue_gain], dtype=np.float32)
-    linear *= gains / (gains @ LUMA)
+    if recipe.red_gain != 1 or recipe.green_gain != 1 or recipe.blue_gain != 1:
+        linear *= gains / (gains @ LUMA)
     luminance = _luminance(linear)
     original_y = np.clip(to_srgb(np.clip(luminance, 0, 1)), 0, 1)
-    local = np.zeros_like(luminance)
-    if any(recipe.local_exposure):
+    has_local = any(recipe.local_exposure)
+    if has_local:
         field = sample_field(recipe.local_exposure, 8, luminance.shape, region)
         # Luminance guidance prevents a bright object in a dark spatial cell
         # receiving the shadow lift, and a dark branch receiving sky darkening.
         shadow_weight = np.clip((0.75 - original_y) / 0.5, 0, 1)
         highlight_weight = np.clip((original_y - 0.3) / 0.45, 0, 1)
         local = field * np.where(field >= 0, shadow_weight, highlight_weight)
-    gain = np.exp2(recipe.exposure_ev + local)
-    y = np.clip(luminance, 0, 1)
-    y = gain * y / (1 + (gain - 1) * y)
-    y = np.clip(to_srgb(y), 0, 1)
+    if recipe.exposure_ev or has_local:
+        gain = np.exp2(recipe.exposure_ev + local) if has_local else np.exp2(np.float32(recipe.exposure_ev))
+        y = np.clip(luminance, 0, 1)
+        y = gain * y / (1 + (gain - 1) * y)
+        y = np.clip(to_srgb(y), 0, 1)
+    else:
+        y = original_y.copy()
     # Photographic tone controls operate on perceptual luminance. The previous
     # linear-luminance-only controls were almost invisible on broad-range scenes.
-    y += recipe.shadows * 2.5 * y * (1 - y) ** 3
-    y -= recipe.highlights * 2.8 * y ** 3 * (1 - y)
-    y += recipe.tone_contrast * 4 * y * (1 - y) * (y - 0.5)
+    if recipe.shadows:
+        y += recipe.shadows * 2.5 * y * (1 - y) ** 3
+    if recipe.highlights:
+        y -= recipe.highlights * 2.8 * y ** 3 * (1 - y)
+    if recipe.tone_contrast:
+        y += recipe.tone_contrast * 4 * y * (1 - y) * (y - 0.5)
     if recipe.black_point:
         y -= recipe.black_point * (1 - y) ** 3 * y / np.maximum(y + recipe.black_point, 1e-8)
     if recipe.white_lift:
@@ -145,17 +152,18 @@ def _transform_v2(rgb: np.ndarray, recipe: NaturalEnhancement,
     target = to_linear(np.clip(y, 0, 1))
     adjusted = linear * (target / np.maximum(luminance, 1e-8))[..., None]
     chroma = adjusted - target[..., None]
-    hsv = cv2.cvtColor(np.ascontiguousarray(rgb, dtype=np.float32), cv2.COLOR_RGB2HSV)
-    saturation = hsv[..., 1]
-    color_gain = 1 + recipe.vibrance * (1 - saturation) ** 2
-    if any(recipe.hue_chroma):
-        phase = hsv[..., 0] / 60
-        index = np.floor(phase).astype(np.int32) % 6
-        fraction = phase - np.floor(phase)
-        controls = np.asarray(recipe.hue_chroma, dtype=np.float32)
-        hue_gain = controls[index] * (1 - fraction) + controls[(index + 1) % 6] * fraction
-        color_gain += hue_gain * np.clip((saturation - 0.15) / 0.5, 0, 1)
-    chroma *= color_gain[..., None]
+    if recipe.vibrance or any(recipe.hue_chroma):
+        hsv = cv2.cvtColor(np.ascontiguousarray(rgb, dtype=np.float32), cv2.COLOR_RGB2HSV)
+        saturation = hsv[..., 1]
+        color_gain = 1 + recipe.vibrance * (1 - saturation) ** 2
+        if any(recipe.hue_chroma):
+            phase = hsv[..., 0] / 60
+            index = np.floor(phase).astype(np.int32) % 6
+            fraction = phase - np.floor(phase)
+            controls = np.asarray(recipe.hue_chroma, dtype=np.float32)
+            hue_gain = controls[index] * (1 - fraction) + controls[(index + 1) % 6] * fraction
+            color_gain += hue_gain * np.clip((saturation - 0.15) / 0.5, 0, 1)
+        chroma *= color_gain[..., None]
     low, high = _extrema(chroma)
     upper = (1 - target) / np.maximum(high, 1e-8)
     lower = target / np.maximum(-low, 1e-8)
@@ -186,6 +194,44 @@ def transform(rgb: np.ndarray, recipe: NaturalEnhancement, *,
     return _transform_v1(rgb, recipe)
 
 
+def _apply_detail(image: Image.Image, recipe: NaturalEnhancement,
+                  region: tuple[float, float, float, float], halo: int, scale: float) -> None:
+    """Keep unquantized toned neighbours while visiting each source pixel once."""
+    from app.services.detail import texture_delta
+
+    left, start, right, stop = region
+    base_recipe = recipe.model_copy(update={"strength": 1.0, "texture": 0.0,
+                                            "microcontrast": 0.0, "detail_noise": 0.0})
+    previous = None
+    previous_top = previous_bottom = 0
+    for top in range(0, image.height, 64):
+        bottom = min(image.height, top + 64)
+        source_top, source_bottom = max(0, top - halo), min(image.height, bottom + halo)
+        toned = np.empty((source_bottom - source_top, image.width, 3), dtype=np.float32)
+        new_top = source_top
+        if previous is not None:
+            new_top = min(previous_bottom, source_bottom)
+            toned[:new_top - source_top] = previous[source_top - previous_top:new_top - previous_top]
+        # Small pointwise batches fit the CPU cache. Halos are retained as
+        # float32 pixels, so neither recomputation nor an 8-bit round trip is needed.
+        for row in range(new_top, source_bottom, 16):
+            end = min(row + 16, source_bottom)
+            with image.crop((0, row, image.width, end)) as tile:
+                pixels = np.asarray(tile, dtype=np.float32) / 255
+            strip_region = (left, start + (stop - start) * row / image.height,
+                            right, start + (stop - start) * end / image.height)
+            toned[row - source_top:end - source_top] = _transform_v2(pixels, base_recipe, strip_region)
+        detail = texture_delta(toned, recipe, scale)
+        begin, end = top - source_top, bottom - source_top
+        adjusted = toned[begin:end] + detail[begin:end, :, None]
+        with image.crop((0, top, image.width, bottom)) as tile:
+            original = np.asarray(tile, dtype=np.float32) / 255
+        result = np.rint((original + (adjusted - original) * recipe.strength) * 255).astype(np.uint8)
+        with Image.fromarray(result) as rendered:
+            image.paste(rendered, (0, top))
+        previous, previous_top, previous_bottom = toned, source_top, source_bottom
+
+
 def apply(image: Image.Image, recipe: NaturalEnhancement, *,
           region: tuple[float, float, float, float] = (0, 0, 1, 1)) -> None:
     """Bound temporary allocations to strips rather than full 24 MP floats."""
@@ -196,6 +242,9 @@ def apply(image: Image.Image, recipe: NaturalEnhancement, *,
     left, start, right, stop = region
     scale = max(image.width / (right - left), image.height / (stop - start)) / recipe.detail_reference_edge
     halo = detail_halo(scale) if recipe.version == "natural-v3" and (recipe.texture or recipe.microcontrast) else 0
+    if halo:
+        _apply_detail(image, recipe, region, halo, scale)
+        return
     carry = None
     try:
         for top in range(0, image.height, 64):

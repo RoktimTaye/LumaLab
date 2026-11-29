@@ -1,0 +1,88 @@
+name: Deploy environment
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+      commit:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate-input:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Validate target, ref and candidate before attaching environment
+        env:
+          TARGET: ${{ inputs.target }}
+          COMMIT: ${{ inputs.commit }}
+          ENABLED: ${{ vars.DEPLOYMENTS_ENABLED }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test "$ENABLED" = true
+          case "$TARGET" in staging|production) ;; *) exit 1 ;; esac
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          test "$COMMIT" = "$GITHUB_SHA"
+  deploy:
+    needs: validate-input
+    environment: ${{ inputs.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      RELEASE_TARGET: ${{ inputs.target }}
+      RELEASE_SHA: ${{ inputs.commit }}
+      DEPLOYMENTS_ENABLED: ${{ vars.DEPLOYMENTS_ENABLED }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DATABASE_DIRECT_URL: ${{ secrets.DATABASE_DIRECT_URL }}
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+      API_BASE_URL: ${{ vars.API_BASE_URL }}
+      FRONTEND_BASE_URL: ${{ vars.FRONTEND_BASE_URL }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      NEON_ENDPOINT_ID: ${{ vars.NEON_ENDPOINT_ID }}
+      NEON_STAGING_ENDPOINT: ${{ vars.NEON_STAGING_ENDPOINT }}
+      NEON_PRODUCTION_ENDPOINT: ${{ vars.NEON_PRODUCTION_ENDPOINT }}
+      RENDER_STAGING_SERVICE_ID: ${{ vars.RENDER_STAGING_SERVICE_ID }}
+      RENDER_PRODUCTION_SERVICE_ID: ${{ vars.RENDER_PRODUCTION_SERVICE_ID }}
+      VERCEL_STAGING_PROJECT_ID: ${{ vars.VERCEL_STAGING_PROJECT_ID }}
+      VERCEL_PRODUCTION_PROJECT_ID: ${{ vars.VERCEL_PRODUCTION_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - name: Validate configuration
+        run: python -B -m scripts.validate_deploy_config
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: '0.13.7'
+          python-version: '3.11'
+          enable-cache: false
+      - name: Install locked dependencies and pinned deployment CLI
+        run: |
+          uv sync --locked --project backend
+          npm ci --prefix frontend
+          npm install --global vercel@68.0.0
+          cd frontend
+          npx --no-install playwright install --with-deps chromium
+      - name: Preflight, migrate, seed, deploy API, deploy frontend and browser gate
+        run: python -B -m scripts.deploy_target
+      - name: Save sanitized state only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .release-state/state.json
+          if-no-files-found: ignore
+          retention-days: 3

@@ -2,14 +2,15 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { ASPECT_RATIOS, clamp, fitCrop, moveCrop, resizeCrop, type Crop } from '../lib/crop'
 import styles from './CropEditor.module.css'
 
-export function CropEditor({ src, width, height, crop, onApply, onCancel }: {
+export function CropEditor({ src, width, height, crop, onApply, onCancel, returnFocusTo }: {
   src: string; width: number; height: number; crop: Crop | null
   onApply: (crop: Crop | null) => void; onCancel: () => void
+  returnFocusTo: HTMLElement | null
 }) {
   const [draft, setDraft] = useState<Crop>(() => crop ?? fitCrop(width, height, null))
   const [aspect, setAspect] = useState('free')
   const dialog = useRef<HTMLDialogElement>(null)
-  const trigger = useRef(document.activeElement as HTMLElement | null)
+  const trigger = useRef(returnFocusTo)
   const stage = useRef<HTMLDivElement>(null)
   const gesture = useRef<{ x: number; y: number; crop: Crop; corner: string; pointerId: number; scaleX: number; scaleY: number } | null>(null)
   const ratio = aspect === 'original' ? width / height : ASPECT_RATIOS.find(item => item.value === aspect)?.ratio ?? null
@@ -17,7 +18,12 @@ export function CropEditor({ src, width, height, crop, onApply, onCancel }: {
   useEffect(() => {
     const element = dialog.current
     element?.showModal()
-    return () => { element?.close(); window.requestAnimationFrame(() => trigger.current?.focus()) }
+    return () => {
+      element?.close()
+      window.requestAnimationFrame(() => {
+        if (!element?.open && trigger.current?.isConnected) trigger.current.focus()
+      })
+    }
   }, [])
 
   function start(event: PointerEvent<HTMLButtonElement>, corner: string) {

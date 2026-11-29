@@ -436,9 +436,9 @@ class ImageTests(unittest.TestCase):
         self.assertEqual(self.upload()[0], 413)
         self.assertEqual(list(Path(self.temporary.name).iterdir()), [])
 
-    def test_openapi_has_all_nine_operations_and_bearer_security(self):
+    def test_openapi_has_all_ten_operations_and_bearer_security(self):
         paths = self.app.openapi()["paths"]
-        self.assertEqual(sum(len(methods) for methods in paths.values()), 9)
+        self.assertEqual(sum(len(methods) for methods in paths.values()), 10)
         self.assertIn("multipart/form-data", paths["/api/v1/images"]["post"]["requestBody"]["content"])
         for path, methods in paths.items():
             if "{image_id}" in path:
@@ -729,7 +729,8 @@ class ImageTests(unittest.TestCase):
         for path, methods in paths.items():
             for operation in methods.values():
                 self.assertIn("500", operation["responses"])
-                self.assertIn("503", operation["responses"])
+                if path != "/api/v1/release":  # Identity does not depend on database/storage readiness.
+                    self.assertIn("503", operation["responses"])
                 if "{image_id}" in path:
                     self.assertTrue({"401", "404", "410"} <= operation["responses"].keys())
 

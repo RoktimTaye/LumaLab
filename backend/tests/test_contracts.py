@@ -23,7 +23,8 @@ class ContractTests(unittest.TestCase):
         self.assertIn('"format"?: "jpeg"', generated)
         self.assertIn('"image/jpeg": Blob', generated)
         self.assertIn('content?: never', generated)
-        self.assertEqual(sum(len(methods) for methods in document["paths"].values()), 9)
+        self.assertEqual(sum(len(methods) for methods in document["paths"].values()), 10)
+        self.assertIn("get", document["paths"]["/api/v1/release"])
         self.assertIn("get", document["paths"]["/api/v1/presets/{preset_id}"])
         changed = deepcopy(document)
         changed["components"]["schemas"]["Adjustments"]["properties"]["warmth"]["maximum"] = 49

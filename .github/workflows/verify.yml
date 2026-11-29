@@ -1,0 +1,92 @@
+name: Verify
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PLAYWRIGHT_CHANNEL: chromium
+      LUMALAB_TEST_API: http://127.0.0.1:8000
+      UV_CACHE_DIR: ${{ github.workspace }}/backend/.uv-cache
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: '0.13.7'
+          python-version: '3.11'
+          enable-cache: false
+      - name: Deployment safety tests
+        run: python -B -m unittest discover -s scripts/tests -v
+      - name: Backend locked installation and tests
+        working-directory: backend
+        run: |
+          uv sync --locked
+          uv run --locked pytest
+      - name: Frontend units, default build and contracts
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npm run build
+          npm run contracts:check
+          npx --no-install tsc -p tsconfig.release.json
+      - name: Validate free profile build
+        working-directory: frontend
+        env:
+          VITE_RESOURCE_PROFILE: free
+          VITE_API_BASE_URL: https://qa-placeholder.onrender.com
+        run: npm run build
+      - name: Dependency security gates
+        working-directory: frontend
+        run: |
+          npm audit --audit-level=high
+          uv export --locked --no-dev --no-emit-project --project ../backend --output-file ../backend/.runtime-requirements.txt
+          uvx --from pip-audit==2.10.0 pip-audit --disable-pip --no-deps -r ../backend/.runtime-requirements.txt
+      - name: Install local browser engines
+        working-directory: frontend
+        run: npx --no-install playwright install --with-deps chromium firefox webkit
+      - name: Local browser tests with isolated loopback API
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd backend && uv run --locked python -m scripts.e2e_server) > /tmp/lumalab-test-api.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          python - <<'PY'
+          import json, time, urllib.request
+          for _ in range(60):
+              try:
+                  with urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2) as response:
+                      if json.load(response) == {'status': 'ready'}:
+                          break
+              except (OSError, ValueError):
+                  pass
+              time.sleep(1)
+          else:
+              raise SystemExit('Isolated test API failed readiness')
+          PY
+          cd frontend
+          npx --no-install playwright test
+      - name: Build API-only container
+        run: docker build -f deploy/Dockerfile.api -t lumalab-api:qa .
+      - name: Container security gate
+        # Scanner errors and HIGH/CRITICAL findings both fail this step.
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/aquasecurity/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c image --timeout 10m --exit-code 1 --severity HIGH,CRITICAL --scanners vuln lumalab-api:qa
+      - name: Free compute workload
+        run: |
+          test "$(docker image inspect lumalab-api:qa --format '{{.Config.User}}')" = '10001:10001'
+          docker run --rm --memory=512m --memory-swap=512m --cpus=0.1 --network=none lumalab-api:qa python -m scripts.benchmark_free
