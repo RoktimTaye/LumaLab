@@ -23,7 +23,8 @@ class ContractTests(unittest.TestCase):
         self.assertIn('"format"?: "jpeg"', generated)
         self.assertIn('"image/jpeg": Blob', generated)
         self.assertIn('content?: never', generated)
-        self.assertEqual(sum(len(methods) for methods in document["paths"].values()), 8)
+        self.assertEqual(sum(len(methods) for methods in document["paths"].values()), 9)
+        self.assertIn("get", document["paths"]["/api/v1/presets/{preset_id}"])
         changed = deepcopy(document)
         changed["components"]["schemas"]["Adjustments"]["properties"]["warmth"]["maximum"] = 49
         self.assertNotEqual(generate(changed), generated)
@@ -40,11 +41,15 @@ class ContractTests(unittest.TestCase):
                 self.assertEqual(target.read_text(encoding="utf-8"), "// stale")
 
     def test_unsupported_schema_shapes_fail_instead_of_silently_generating(self):
-        for value in ({"anyOf": [{"type": "string"}, {"type": "null"}]},
+        for value in ({"anyOf": [{"type": "string"}, {"type": "object"}]},
                       {"type": "object", "additionalProperties": {"type": "string"}},
                       {"$ref": "https://example.invalid/schema.json"}, {}):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 ts_type(value)
+
+    def test_supported_primitive_unions(self):
+        self.assertEqual(ts_type({"anyOf": [{"type": "string"}, {"type": "null"}]}), "string | null")
+        self.assertEqual(ts_type({"anyOf": [{"type": "string"}, {"type": "integer"}]}), "string | number")
 
 
 if __name__ == "__main__":

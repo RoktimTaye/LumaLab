@@ -27,7 +27,9 @@ from app.schemas.images import Enhancement, UploadedImage
 from app.storage.images import ImageStore
 from app.uploads import MULTIPART_ALLOWANCE
 
-NEUTRAL = dict(brightness=100, contrast=100, saturation=100, warmth=0, sharpness=0, vignette=0)
+NEUTRAL = dict(brightness=100, contrast=100, saturation=100, warmth=0, sharpness=0, vignette=0,
+               tint=0, exposure=0, highlights=0, shadows=0, ambience=0, structure=0,
+               rotation=0, straighten=0, flip_horizontal=False, flip_vertical=False)
 
 
 class ImageTests(unittest.TestCase):
@@ -434,9 +436,9 @@ class ImageTests(unittest.TestCase):
         self.assertEqual(self.upload()[0], 413)
         self.assertEqual(list(Path(self.temporary.name).iterdir()), [])
 
-    def test_openapi_has_all_eight_operations_and_bearer_security(self):
+    def test_openapi_has_all_nine_operations_and_bearer_security(self):
         paths = self.app.openapi()["paths"]
-        self.assertEqual(sum(len(methods) for methods in paths.values()), 8)
+        self.assertEqual(sum(len(methods) for methods in paths.values()), 9)
         self.assertIn("multipart/form-data", paths["/api/v1/images"]["post"]["requestBody"]["content"])
         for path, methods in paths.items():
             if "{image_id}" in path:
@@ -455,7 +457,10 @@ class ImageTests(unittest.TestCase):
                              f"#/components/schemas/{request_model}")
         for suffix, method in (("original-preview", "get"), ("preview", "post"), ("export", "post")):
             response = paths[f"/api/v1/images/{{image_id}}/{suffix}"][method]["responses"]["200"]
-            self.assertEqual(response["content"], {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}})
+            expected = {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}}
+            if suffix == "original-preview":
+                expected["image/png"] = {"schema": {"type": "string", "format": "binary"}}
+            self.assertEqual(response["content"], expected)
         preview = paths["/api/v1/images/{image_id}/preview"]["post"]["responses"]["200"]
         self.assertIn("X-Image-Revision", preview["headers"])
         export = paths["/api/v1/images/{image_id}/export"]["post"]["responses"]["200"]
@@ -484,6 +489,15 @@ class ImageTests(unittest.TestCase):
             invalid.extend({**NEUTRAL, field: value}
                            for value in (minimum - 1, maximum + 1, 1.5, 1.0, "1", True, None))
             invalid.append({key: value for key, value in NEUTRAL.items() if key != field})
+        for field, values in {
+            "tint": (-51, 51, 1.0, True), "highlights": (-101, 101, "1"),
+            "shadows": (-101, 101), "ambience": (-101, 101), "structure": (-1, 101),
+            "exposure": (-3.01, 3.01, float("nan"), float("inf"), True),
+            "straighten": (-30.01, 30.01, float("nan"), float("inf"), False),
+            "rotation": (45, 360, 90.0, False), "flip_horizontal": (0, "true"),
+            "flip_vertical": (1, "false"),
+        }.items():
+            invalid.extend({**NEUTRAL, field: value} for value in values)
         with patch("app.routes.images.render") as render:
             for operation in ("preview", "export"):
                 for adjustments in invalid:

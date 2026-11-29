@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class Adjustments(BaseModel):
@@ -24,6 +24,14 @@ class Adjustments(BaseModel):
     flip_vertical: bool = False
     sharpness: int = Field(ge=0, le=100)
     vignette: int = Field(ge=0, le=100)
+
+    @field_validator("rotation", mode="before")
+    @classmethod
+    def strict_rotation(cls, value):
+        # Literal matching otherwise treats False as 0 and 90.0 as 90.
+        if type(value) is not int:
+            raise ValueError("Rotation must be an integer quarter turn")
+        return value
 
 
 class CurvePoint(BaseModel):

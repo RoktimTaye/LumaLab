@@ -5,10 +5,15 @@ for (const mobile of [false, true]) {
   test(`RGB curves edit, drag, render and reset on ${mobile ? 'mobile' : 'desktop'}`, async ({ page }, testInfo) => {
     await page.setViewportSize(mobile ? {width:390,height:844} : {width:1440,height:1000})
     await page.goto('/studio')
-    await page.getByText('RGB Curves', {exact:false}).click()
-    await expect(page.getByRole('button',{name:'Add point',exact:true})).toBeDisabled()
+    if (mobile) {
+      await expect(page.getByRole('button',{name:'Curves',exact:true})).toBeDisabled()
+    } else {
+      await page.locator('summary').filter({hasText:'RGB Curves'}).click()
+      await expect(page.getByRole('button',{name:'Add point',exact:true})).toBeDisabled()
+    }
     await page.getByRole('button',{name:'Try a sample photograph'}).click()
-    const exportButton = page.getByRole('button',{name:'Export image',exact:true})
+    if (mobile) await page.getByRole('button',{name:'Curves',exact:true}).click()
+    const exportButton = page.getByRole('button',{name:/^(Export image|Export)$/,exact:true})
     await expect(exportButton).toBeEnabled()
     await page.getByRole('button',{name:'Add point',exact:true}).click()
     await expect(page.getByLabel('Input',{exact:true})).toHaveValue('128')
@@ -35,23 +40,35 @@ for (const mobile of [false, true]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     await page.screenshot({path:testInfo.outputPath(`curves-${mobile ? 'mobile':'desktop'}.png`),fullPage:true})
     const detailRequest = page.waitForRequest(r => r.url().endsWith('/export'))
+    if (mobile) {
+      await page.getByRole('button',{name:'Done, close tools',exact:true}).click()
+      await page.getByRole('button',{name:'Tools',exact:true}).click()
+    }
     await page.getByRole('button',{name:'100% detail',exact:true}).click()
     const detailBody = (await detailRequest).postDataJSON()
     expect(detailBody.curves.red.points[1]).toEqual({x:128,y:150})
     await expect(page.getByAltText('Full-resolution enhanced photograph')).toBeVisible()
     await page.getByRole('button',{name:'Close detail view'}).click()
+    if (mobile) await page.getByRole('button',{name:'Done, close tools',exact:true}).click()
     await exportButton.click()
     const exportRequest = page.waitForRequest(r => r.url().endsWith('/export'))
     const download = page.waitForEvent('download')
     await page.getByRole('button',{name:'Download JPEG'}).click()
     expect((await exportRequest).postDataJSON().curves).toEqual(detailBody.curves)
     expect(await (await download).failure()).toBeNull()
+    if (mobile) await page.getByRole('button',{name:'Curves',exact:true}).click()
     await page.getByRole('button',{name:'Reset Red curve',exact:true}).click()
     await expect(page.getByRole('button',{name:'Red point',exact:false})).toHaveCount(2)
     await page.getByRole('button',{name:'RGB',exact:true}).click()
     await expect(page.getByRole('button',{name:'RGB point',exact:false})).toHaveCount(3)
     await page.getByRole('button',{name:'RGB point 2:',exact:false}).press('Delete')
     await expect(page.getByRole('button',{name:'RGB point',exact:false})).toHaveCount(2)
-    await expect(page.getByRole('button',{name:'Reset adjustments',exact:true})).toBeDisabled()
+    if (mobile) {
+      await page.getByRole('button',{name:'Done, close tools',exact:true}).click()
+      await page.getByRole('button',{name:'Tools',exact:true}).click()
+      await expect(page.getByRole('button',{name:'Reset all edits',exact:true})).toBeDisabled()
+    } else {
+      await expect(page.getByRole('button',{name:'Reset adjustments',exact:true})).toBeDisabled()
+    }
   })
 }

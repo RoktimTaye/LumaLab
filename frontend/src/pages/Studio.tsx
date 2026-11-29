@@ -964,7 +964,7 @@ export function Studio() {
 
       <section className={styles.center} aria-label="Photograph workspace">
 
-        <div className={styles.workspaceToolbar}><div><span className="status-dot"/><h1>{photo ? photo.name : 'Photo preview'}</h1></div><span className={styles.workspaceMode}>{photo ? (previewReady ? activePreset : 'Updating preview…') : 'No photo selected'}</span><button type="button" className={styles.histogramToggle} disabled={!photo} aria-pressed={histogramVisible} aria-controls="photo-histogram" onClick={()=>setHistogramVisible(visible=>!visible)}>{histogramVisible ? 'Hide histogram' : 'Show histogram'}</button></div>
+        <div className={styles.workspaceToolbar}><div><span className="status-dot"/><h1>{photo ? photo.name : 'Photo preview'}</h1></div><span className={styles.workspaceMode}>{photo ? (previewReady ? activePreset : 'Updating preview…') : 'No photo selected'}</span><button type="button" className={styles.histogramToggle} disabled={!photo} aria-pressed={histogramVisible} aria-controls={photo && histogramVisible ? "photo-histogram" : undefined} onClick={()=>setHistogramVisible(visible=>!visible)}>{histogramVisible ? 'Hide histogram' : 'Show histogram'}</button></div>
 
         <div className={`${styles.canvas} ${dragging ? styles.dragging : ''}`} onDragOver={e => { e.preventDefault(); setDragging(true) }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false) }} onDrop={drop}>
 
@@ -984,7 +984,7 @@ export function Studio() {
 
 
 
-      <div className={styles.mobileToolStrip} role="group" aria-label="Quick editing tools">
+      <div className={styles.mobileToolStrip} role="group" aria-label="Quick editing tools" tabIndex={0}>
         <button disabled={!photo} onClick={()=>openMobileTool('light')}><SlidersHorizontal size={23}/><span>Tune image</span></button>
         <button disabled={!photo} onClick={()=>openMobileTool('colour')}><Layers size={23}/><span>Colour</span></button>
         <button disabled={!photo} onClick={()=>openMobileTool('curves')}><ScanLine size={23}/><span>Curves</span></button>
@@ -1001,7 +1001,7 @@ export function Studio() {
 
 
 
-      <aside className={`${styles.rightPanel} ${mobilePanel === 'adjustments' ? styles.mobileVisible : ''}`} onPointerDownCapture={event=>{const target=event.target;if(target instanceof Element && (target.matches('input[type="range"]') || target.closest('[class*="graph"]')))previewGestureHeld.current=true}} onKeyDownCapture={event=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(event.key))previewGestureHeld.current=true}} aria-label="Image adjustments" id="studio-adjustments-panel" data-mobile-tool={mobileTool}><div className={styles.mobileSheetHeading}><h2>{mobileTool === 'menu' ? 'All tools' : {light:'Tune image',colour:'Colour & white balance',detail:'Details & vignette',curves:'RGB curves',geometry:'Rotate & straighten',enhance:'Auto Enhance',reset:'Reset edits'}[mobileTool] ?? 'Tools'}</h2><button onClick={()=>setMobilePanel(null)} aria-label="Close tools"><Check size={20}/><span>Done</span></button></div>
+      <aside className={`${styles.rightPanel} ${mobilePanel === 'adjustments' ? styles.mobileVisible : ''}`} onPointerDownCapture={event=>{const target=event.target;if(target instanceof Element && (target.matches('input[type="range"]') || target.closest('[class*="graph"]')))previewGestureHeld.current=true}} onKeyDownCapture={event=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(event.key))previewGestureHeld.current=true}} aria-label="Image adjustments" id="studio-adjustments-panel" data-mobile-tool={mobileTool}><div className={styles.mobileSheetHeading}><h2>{mobileTool === 'menu' ? 'All tools' : {light:'Tune image',colour:'Colour & white balance',detail:'Details & vignette',curves:'RGB curves',geometry:'Rotate & straighten',enhance:'Auto Enhance',reset:'Reset edits'}[mobileTool] ?? 'Tools'}</h2><button onClick={()=>setMobilePanel(null)} aria-label="Done, close tools"><Check size={20}/><span>Done</span></button></div>
         <div className={styles.mobileToolMenu}>
           {[
             ['light','Tune image'],['colour','Colour & white balance'],['detail','Details & vignette'],['curves','RGB curves'],['geometry','Rotate & straighten'],
@@ -1057,7 +1057,7 @@ export function Studio() {
 
       {error && <div role="alert" className={styles.error}><Info size={16}/><span>{error}</span></div>}
 
-      {modal === 'export' && <dl className={styles.exportDetails}><div><dt>Format</dt><dd>JPEG</dd></div><div><dt>Quality</dt><dd>92 / 100</dd></div><div><dt>Resolution</dt><dd>{crop?.width ?? photo?.width} × {crop?.height ?? photo?.height}</dd></div><div><dt>Look</dt><dd>{activePreset}</dd></div></dl>}
+      {modal === 'export' && <dl className={styles.exportDetails}><div><dt>Format</dt><dd>JPEG</dd></div><div><dt>Quality</dt><dd>92 / 100</dd></div><div><dt>Resolution</dt><dd>{displayWidth} × {displayHeight}</dd></div><div><dt>Look</dt><dd>{activePreset}</dd></div></dl>}
 
       <div className={styles.serviceNote}><Info size={15}/><span>Private processing. Your original remains unchanged.</span></div>
 

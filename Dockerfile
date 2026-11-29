@@ -12,6 +12,9 @@ WORKDIR /app
 COPY backend/ ./backend/
 RUN uv sync --locked --no-dev --project backend
 COPY --from=frontend /build/frontend/dist ./frontend/dist
+ARG RELEASE_SHA=development
+LABEL org.opencontainers.image.revision=$RELEASE_SHA
+RUN RELEASE_SHA="$RELEASE_SHA" python -c "import json,os,pathlib; pathlib.Path('/app/frontend/dist/release.json').write_text(json.dumps({'commit': os.environ['RELEASE_SHA']}))"
 
 WORKDIR /app/backend
 ENV PATH="/app/backend/.venv/bin:$PATH"

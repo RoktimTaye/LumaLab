@@ -1,0 +1,23 @@
+# Credentials and local runtime data
+**/.env
+**/.env.*
+!**/.env.example
+**/.venv/
+**/.uv-cache/
+**/node_modules/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.runtime/
+frontend/dist/
+frontend/*.tsbuildinfo
+frontend/test-results/
+frontend/playwright-report/
+frontend/release-results/
+**/.playwright-cli/
+**/.playwright/
+release-state.json
+.automation-state/
+docs
+deploy
+.nimble

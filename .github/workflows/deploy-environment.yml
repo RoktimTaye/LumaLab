@@ -1,0 +1,99 @@
+name: Deploy environment
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      image:
+        required: true
+        type: string
+      commit:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ inputs.environment }}
+    env:
+      RELEASE_IMAGE: ${{ inputs.image }}
+      RELEASE_SHA: ${{ inputs.commit }}
+      RELEASE_BASE_URL: ${{ vars.RELEASE_BASE_URL }}
+      RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+      RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
+      RAILWAY_SERVICE_ID: ${{ vars.RAILWAY_SERVICE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install locked browser dependencies and Railway CLI
+        run: |
+          npm ci --prefix frontend
+          npm install --global @railway/cli@5.63.0
+          cd frontend
+          npx --no-install playwright install --with-deps chromium
+          npx --no-install playwright test --config playwright.release.config.ts --list
+      - name: Verify Neon target and run migration and seed from the release image
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_DIRECT_URL: ${{ secrets.DATABASE_DIRECT_URL }}
+          EXPECTED_ENDPOINT: ${{ inputs.environment == 'staging' && vars.NEON_STAGING_ENDPOINT || vars.NEON_PRODUCTION_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          python scripts/release.py check-database --expected-endpoint "$EXPECTED_ENDPOINT"
+          docker pull "$RELEASE_IMAGE"
+          docker run --rm --env DATABASE_URL --env DATABASE_DIRECT_URL "$RELEASE_IMAGE" python -m app.db.migrate
+          docker run --rm --env DATABASE_URL --env DATABASE_DIRECT_URL "$RELEASE_IMAGE" python -m app.db.seed
+      - name: Deploy exact image and await Railway readiness
+        id: deploy
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: python scripts/release.py deploy --image "$RELEASE_IMAGE" --state release-state.json
+      - name: Verify deployed application and release identity
+        id: smoke
+        working-directory: frontend
+        run: npx --no-install playwright test --config playwright.release.config.ts
+      - name: Restore previous application after deployment or smoke failure
+        id: recover
+        if: failure() && (steps.deploy.outcome == 'failure' || steps.smoke.outcome == 'failure')
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: python scripts/release.py recover --state release-state.json
+      - name: Verify restored application
+        id: recovery-smoke
+        if: always() && steps.recover.outputs.recovered == 'true'
+        working-directory: frontend
+        env:
+          RELEASE_SHA: ${{ steps.recover.outputs.previous_sha }}
+          RELEASE_JUNIT_PATH: release-results/recovery-junit.xml
+        run: npx --no-install playwright test --config playwright.release.config.ts --output release-results/recovery
+      - name: Mark verified candidate or verified recovery in saved state
+        if: always() && (steps.smoke.outcome == 'success' || steps.recovery-smoke.outcome == 'success')
+        run: python scripts/release.py mark-verified --state release-state.json
+      - name: Record outcome
+        if: always()
+        env:
+          TARGET: ${{ inputs.environment }}
+          DEPLOY: ${{ steps.deploy.outcome }}
+          SMOKE: ${{ steps.smoke.outcome }}
+          RECOVERY: ${{ steps.recover.outcome }}
+        run: |
+          printf 'Environment: %s\nCommit: %s\nImage: %s\nDeploy: %s\nSmoke: %s\nRecovery: %s\n' "$TARGET" "$RELEASE_SHA" "$RELEASE_IMAGE" "$DEPLOY" "$SMOKE" "$RECOVERY" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-${{ inputs.environment }}-${{ github.run_attempt }}
+          retention-days: 3
+          if-no-files-found: ignore
+          path: |
+            release-state.json
+            frontend/release-results/

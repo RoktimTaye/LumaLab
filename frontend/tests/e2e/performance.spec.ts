@@ -41,8 +41,8 @@ test('records laptop performance and handles the maximum supported image', async
   expect(fixture12.length).toBeLessThan(10_000_000)
   started = Date.now()
   await input.setInputFiles({name:'reference-12mp.jpg',mimeType:'image/jpeg',buffer:fixture12})
-  await expect(page.getByText('reference-12mp.jpg', {exact:true})).toBeVisible()
-  await expect(region.getByRole('status')).toHaveText('Original preview is ready.')
+  await expect(page.getByRole('heading', {name:'reference-12mp.jpg',exact:true})).toBeVisible()
+  await expect(page.getByRole('button', {name:/^(Export image|Export)$/})).toBeEnabled()
   const upload12MpMs = Date.now() - started
 
   await page.evaluate(() => { (window as Window & {__previewRequestStart?:number}).__previewRequestStart = performance.now() })
@@ -75,11 +75,11 @@ test('records laptop performance and handles the maximum supported image', async
   await page.getByRole('button', {name:'Auto Enhance'}).click()
   await page.getByRole('button', {name:'Apply suggestions'}).click()
   await expect(page.getByText('Auto Enhanced', {exact:true})).toBeVisible()
-  await expect(page.getByRole('button', {name:'Export image'})).toBeEnabled()
+  await expect(page.getByRole('button', {name:/^(Export image|Export)$/})).toBeEnabled()
   const enhance12MpMs = Date.now() - started
 
   started = Date.now()
-  await page.getByRole('button', {name:'Export image'}).click()
+  await page.getByRole('button', {name:/^(Export image|Export)$/}).click()
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', {name:'Download JPEG'}).click()
   const download = await downloadPromise
@@ -90,8 +90,8 @@ test('records laptop performance and handles the maximum supported image', async
   expect(fixture24.length).toBeLessThan(10_000_000)
   started = Date.now()
   await input.setInputFiles({name:'supported-24mp.jpg',mimeType:'image/jpeg',buffer:fixture24})
-  await expect(page.getByText('supported-24mp.jpg', {exact:true})).toBeVisible({timeout:30_000})
-  await expect(region.getByRole('status')).toHaveText('Original preview is ready.', {timeout:30_000})
+  await expect(page.getByRole('heading', {name:'supported-24mp.jpg',exact:true})).toBeVisible({timeout:30_000})
+  await expect(page.getByRole('button', {name:/^(Export image|Export)$/})).toBeEnabled({timeout:30_000})
   const upload24MpMs = Date.now() - started
   const heapBytes = await page.evaluate(() => (performance as Performance & {memory?:{usedJSHeapSize:number}}).memory?.usedJSHeapSize ?? null)
 

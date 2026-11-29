@@ -4,7 +4,7 @@ export type Adjustments = components['schemas']['Adjustments']
 export type AdjustmentKey = Exclude<keyof Adjustments, 'flip_horizontal' | 'flip_vertical'>
 export type Preset = { name: string; description: string; values: Adjustments; category: string; popular?: boolean }
 export const NEUTRAL: Adjustments = { brightness: 100, contrast: 100, saturation: 100, warmth: 0, tint: 0, exposure: 0, highlights: 0, shadows: 0, ambience: 0, structure: 0, rotation: 0, straighten: 0, flip_horizontal: false, flip_vertical: false, sharpness: 0, vignette: 0 }
-const preset = (name: string, description: string, category: string, brightness: number, contrast: number, saturation: number, warmth: number, sharpness: number, vignette: number, popular = false): Preset => ({ name, description, category, popular, values: { brightness, contrast, saturation, warmth, sharpness, vignette } })
+const preset = (name: string, description: string, category: string, brightness: number, contrast: number, saturation: number, warmth: number, sharpness: number, vignette: number, popular = false): Preset => ({ name, description, category, popular, values: { ...NEUTRAL, brightness, contrast, saturation, warmth, sharpness, vignette } })
 export const PRESETS: Preset[] = [
   preset('Original', 'Just as you captured it', 'Essentials', 100, 100, 100, 0, 0, 0, true),
   preset('Golden Hour', 'Warm light and a soft glow', 'Popular', 110, 94, 112, 22, 5, 8, true),
