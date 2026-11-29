@@ -1,4 +1,6 @@
 import type { components } from './api.generated'
+import { UPLOAD_LIMITS, UPLOAD_LIMIT_LABELS } from './uploadLimits'
+export { UPLOAD_LIMITS } from './uploadLimits'
 
 export type Adjustments = components['schemas']['Adjustments']
 export type AdjustmentKey = Exclude<keyof Adjustments, 'flip_horizontal' | 'flip_vertical'>
@@ -51,11 +53,10 @@ export const CONTROL_GROUPS: { name: string; color: string; controls: { key: Adj
   { name: 'Colour', color: 'var(--green)', controls: [{ key: 'saturation', label: 'Saturation', min: 0, max: 200 }, { key: 'warmth', label: 'Temperature', min: -50, max: 50 }, { key: 'tint', label: 'Tint', min: -50, max: 50 }] },
   { name: 'Detail', color: 'var(--blue)', controls: [{ key: 'structure', label: 'Structure', min: 0, max: 100 }, { key: 'sharpness', label: 'Sharpness', min: 0, max: 100 }, { key: 'vignette', label: 'Vignette', min: 0, max: 100 }] },
 ]
-export const UPLOAD_LIMITS = { bytes: 10_000_000, pixels: 24_000_000, side: 10_000 }
 export type LocalPhoto = { url: string; name: string; width: number; height: number; format: string; local: boolean }
 
 export function inspectFile(bytes: Uint8Array, name: string, size: number): string {
-  if (size > UPLOAD_LIMITS.bytes) throw new Error('This photograph exceeds 10 MB. Choose a smaller file.')
+  if (size > UPLOAD_LIMITS.bytes) throw new Error(`This photograph exceeds ${UPLOAD_LIMIT_LABELS.megabytes} MB. Choose a smaller file.`)
   const read = (start: number, count: number) => String.fromCharCode(...bytes.slice(start, start + count))
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   let format = ''
@@ -82,7 +83,7 @@ export function inspectFile(bytes: Uint8Array, name: string, size: number): stri
 }
 
 export async function loadPhoto(file: File): Promise<LocalPhoto> {
-  if (file.size > UPLOAD_LIMITS.bytes) throw new Error('This photograph exceeds 10 MB. Choose a smaller file.')
+  if (file.size > UPLOAD_LIMITS.bytes) throw new Error(`This photograph exceeds ${UPLOAD_LIMIT_LABELS.megabytes} MB. Choose a smaller file.`)
   const format = inspectFile(new Uint8Array(await file.arrayBuffer()), file.name, file.size)
   const url = URL.createObjectURL(file)
   try {
@@ -91,7 +92,7 @@ export async function loadPhoto(file: File): Promise<LocalPhoto> {
     await image.decode()
     const width = image.naturalWidth, height = image.naturalHeight
     if (!width || !height) throw new Error('Unable to read this photograph. Please choose another image.')
-    if (width * height > UPLOAD_LIMITS.pixels || Math.max(width, height) > UPLOAD_LIMITS.side) throw new Error('Choose an image up to 24 megapixels and 10,000 pixels per side.')
+    if (width * height > UPLOAD_LIMITS.pixels || Math.max(width, height) > UPLOAD_LIMITS.side) throw new Error(`Choose an image up to ${UPLOAD_LIMIT_LABELS.megapixels} megapixels and ${UPLOAD_LIMIT_LABELS.side} pixels per side.`)
     return { url, name: file.name, width, height, format, local: true }
   } catch (error) {
     URL.revokeObjectURL(url)

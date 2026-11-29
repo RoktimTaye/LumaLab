@@ -9,6 +9,13 @@ if (url.username || url.password || url.search || url.hash || url.pathname !== '
 if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname))) {
   throw new Error('Use HTTPS for remote release checks')
 }
+if (process.env.RELEASE_API_BASE_URL) {
+  const api = new URL(process.env.RELEASE_API_BASE_URL)
+  if (api.username || api.password || api.search || api.hash || api.pathname !== '/' ||
+      (api.protocol !== 'https:' && !(api.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(api.hostname)))) {
+    throw new Error('RELEASE_API_BASE_URL must be an HTTPS origin, or HTTP loopback for tests')
+  }
+}
 
 export default defineConfig({
   testDir: './tests/release',

@@ -6,6 +6,7 @@ import { Header } from '../components/Header'
 import { Brand } from '../components/Brand'
 import { PhotoPreview } from '../components/PhotoPreview'
 import { PRESETS as CATALOG_PRESETS } from '../lib/editor'
+import { UPLOAD_LIMIT_LABELS } from '../lib/uploadLimits'
 import styles from './Home.module.css'
 
 const PRESETS = CATALOG_PRESETS.slice(0, 5)
@@ -138,7 +139,7 @@ export function Home() {
         {icon:SlidersHorizontal,title:'Make it your own',copy:'Choose a preset, then find the right balance with six simple controls.'},
         {icon:ScanLine,title:'See the difference',copy:'Compare with the original. Refine the details. Trust your eye.'},
         {icon:Download,title:'Take it with you',copy:'Download your edited photograph as a full-resolution JPEG.'},
-      ].map((step,i)=><li key={step.title}><div><span>0{i+1}</span><step.icon size={18}/></div><h3>{step.title}</h3><p>{step.copy}</p></li>)}</ol><div className={styles.formatNote}><Image size={15}/><span>JPG, PNG & WebP <i>·</i> Up to 10 MB <i>·</i> Up to 24 megapixels</span></div></div></section>
+      ].map((step,i)=><li key={step.title}><div><span>0{i+1}</span><step.icon size={18}/></div><h3>{step.title}</h3><p>{step.copy}</p></li>)}</ol><div className={styles.formatNote}><Image size={15}/><span>JPG, PNG & WebP <i>·</i> Up to {UPLOAD_LIMIT_LABELS.megabytes} MB <i>·</i> Up to {UPLOAD_LIMIT_LABELS.megapixels} megapixels</span></div></div></section>
 
       <section className={`container ${styles.closing} ${styles.scrollReveal}`}><span className="eyebrow">SOMETHING GOOD IS ALREADY IN YOUR FRAME</span><h2>Bring it to light.</h2><p>Your next favourite photograph is waiting to happen.</p><Link to="/studio" className="button primary">Start Editing <ArrowUpRight size={17}/></Link><span className={styles.closingNote}>NO SIGN-UP. JUST YOUR PERSPECTIVE.</span></section>
     </main>

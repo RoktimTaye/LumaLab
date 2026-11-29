@@ -173,7 +173,7 @@ The backend is started after configuring a PostgreSQL development database, appl
 
 ## 9.2 Combined Build
 
-The repository contains a Dockerfile that builds the frontend and serves it with the FastAPI API from one origin. The application uses one backend worker and one replica because image sessions and processing coordination are process-local. Moving to multiple workers or replicas would require shared session coordination and storage.
+The selected hosting layout builds React separately from the FastAPI container. The application uses one backend worker and one replica because image sessions and processing coordination are process-local. Moving to multiple workers or replicas would require shared session coordination and storage.
 
 ## 9.3 Operational Maintenance
 

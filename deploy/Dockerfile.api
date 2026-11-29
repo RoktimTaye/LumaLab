@@ -1,0 +1,20 @@
+# Build from the repository root: docker build -f deploy/Dockerfile.api .
+# React is deployed independently to Cloudflare Pages; this image contains no UI.
+FROM ghcr.io/astral-sh/uv:0.13.7-python3.11-trixie-slim
+
+WORKDIR /app
+COPY backend/ ./backend/
+RUN uv sync --locked --no-dev --project backend
+
+WORKDIR /app/backend
+ENV PATH="/app/backend/.venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    PORT=8000 \
+    TEMP_IMAGE_DIR=/tmp/lumalab/images \
+    OPENBLAS_NUM_THREADS=1 \
+    OMP_NUM_THREADS=1
+RUN mkdir -p /tmp/lumalab/images && chmod 700 /tmp/lumalab/images \
+    && chown -R 10001:10001 /app /tmp/lumalab
+USER 10001:10001
+
+CMD ["python", "-m", "app.deploy"]

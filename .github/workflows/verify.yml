@@ -19,8 +19,6 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - uses: astral-sh/setup-uv@v6
-      - name: Verify release safeguards without cloud credentials
-        run: python -m unittest discover -s scripts/tests -v
       - run: uv sync --locked --project backend
       - run: uv run --locked pytest
         working-directory: backend

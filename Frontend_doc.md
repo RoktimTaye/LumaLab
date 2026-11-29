@@ -116,7 +116,7 @@ npm run build
 npm run preview
 ```
 
-Build output is `frontend/dist`. For the combined production service, the repository-root Dockerfile builds that directory and serves it through FastAPI alongside `/api`. Direct `/studio` and other application navigation receive the SPA entry document; missing API and asset paths retain their errors. See [backend deployment](Backend_doc.md#deployment-and-release-checks).
+Build output is `frontend/dist`. The selected host serves this directory from Cloudflare Pages; FastAPI is deployed as a separate API service. Direct `/studio` and other application navigation must receive the SPA entry document. Set `VITE_API_BASE_URL` to the API origin (without `/api`) at build time. See [pipeline setup](docs/PIPELINE_SETUP.md).
 
 For separate static hosting, configure an SPA fallback to `index.html` and set this in `frontend/.env.local` before building:
 

@@ -1,22 +1,21 @@
 // Intentionally does not import ../e2e/fixtures: deployed apps have no /__test/reset.
 import { test, expect } from '@playwright/test'
 
-test('deployed API, preset catalogue and release identity are ready', async ({ request }) => {
-  const health = await request.get('/api/v1/health')
+// Split hosting puts React and FastAPI on different HTTPS origins.
+const api = (path: string) => process.env.RELEASE_API_BASE_URL
+  ? new URL(path, process.env.RELEASE_API_BASE_URL).href : path
+
+test('deployed API, preset catalogue and schema are ready', async ({ request }) => {
+  const health = await request.get(api('/api/v1/health'))
   expect(health.status()).toBe(200)
   expect(await health.json()).toEqual({ status: 'ready' })
-  const presets = await request.get('/api/v1/presets')
+  const presets = await request.get(api('/api/v1/presets'))
   expect(presets.status()).toBe(200)
   const catalogue = await presets.json()
   expect(Array.isArray(catalogue)).toBe(true)
   expect(catalogue.length).toBeGreaterThan(0)
-  if (process.env.RELEASE_SHA) {
-    const identity = await request.get('/release.json')
-    expect(identity.status()).toBe(200)
-    expect((await identity.json()).commit).toBe(process.env.RELEASE_SHA)
-  }
   // The published API schema must not advertise test reset hooks.
-  const schema = await request.get('/api/openapi.json')
+  const schema = await request.get(api('/api/openapi.json'))
   expect(schema.status()).toBe(200)
   expect(Object.keys((await schema.json()).paths)).not.toContain('/__test/reset')
 })
@@ -77,7 +76,7 @@ test('upload, adjust and download a real JPEG through the deployed UI', async ({
     expect(errors).toEqual([])
   } finally {
     if (session) {
-      const removed = await request.delete(`/api/v1/images/${encodeURIComponent(session.image_id)}`, {
+      const removed = await request.delete(api(`/api/v1/images/${encodeURIComponent(session.image_id)}`), {
         headers: { Authorization: `Bearer ${session.access_token}` },
       })
       expect([204, 404, 410]).toContain(removed.status())

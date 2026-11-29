@@ -144,9 +144,10 @@ LumaLab/
 ├── .github/workflows/       Automated verification workflow
 ├── Backend_doc.md           Backend developer guide
 ├── Frontend_doc.md          Frontend developer guide
-├── Dockerfile               Combined production build
 └── README.md                Product overview and entry point
 ```
+
+For the split Cloudflare Pages + Render Free deployment setup and staged release workflow plan, see [Pipeline setup](docs/PIPELINE_SETUP.md). CI currently verifies changes; provider deployment jobs must be configured from that guide before hosting credentials are added.
 
 ## Quality and contribution workflow
 

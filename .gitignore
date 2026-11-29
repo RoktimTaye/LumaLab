@@ -18,6 +18,9 @@ frontend/release-results/
 **/.playwright/
 release-state.json
 .automation-state/
-docs
-deploy
+# Keep local notes and bundles private, but ship the split deployment entrypoints.
+/docs/*
+!/docs/PIPELINE_SETUP.md
+/deploy/*
+!/deploy/Dockerfile.api
 .nimble
